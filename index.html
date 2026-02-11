@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Double Materiality Matrix</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,500;0,9..40,700;1,9..40,400&family=Space+Mono:wght@400;700&display=swap');
+
+  :root {
+    --bg: #0e1117;
+    --surface: #161b22;
+    --border: #30363d;
+    --text: #e6edf3;
+    --text-muted: #8b949e;
+    --accent-blue: #58a6ff;
+    --accent-green: #3fb950;
+    --accent-yellow: #d29922;
+    --accent-red: #f85149;
+    --accent-purple: #bc8cff;
+    --grid-line: rgba(48, 54, 61, 0.6);
+    --quadrant-tl: rgba(88, 166, 255, 0.04);
+    --quadrant-tr: rgba(248, 81, 73, 0.06);
+    --quadrant-bl: rgba(63, 185, 80, 0.03);
+    --quadrant-br: rgba(210, 153, 34, 0.04);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 2rem;
+  }
+
+  .header {
+    max-width: 1200px;
+    margin: 0 auto 2rem;
+  }
+
+  .header h1 {
+    font-family: 'Space Mono', monospace;
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    margin-bottom: 0.25rem;
+  }
+
+  .header h1 span { color: var(--accent-blue); }
+
+  .header p {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+  }
+
+  .legend {
+    max-width: 1200px;
+    margin: 0 auto 1.5rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    align-items: center;
+  }
+
+  .legend-title {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-muted);
+    margin-right: 0.5rem;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: opacity 0.2s;
+  }
+
+  .legend-item:hover { opacity: 0.7; }
+
+  .legend-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .container {
+    max-width: 1200px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    gap: 2rem;
+    align-items: start;
+  }
+
+  @media (max-width: 900px) {
+    .container { grid-template-columns: 1fr; }
+  }
+
+  .matrix-wrapper {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 2.5rem 2.5rem 1.5rem 2.5rem;
+    position: relative;
+  }
+
+  .matrix-area {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1;
+    max-height: 600px;
+  }
+
+  svg.matrix-svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  .axis-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    fill: var(--text-muted);
+  }
+
+  .axis-arrow { stroke: var(--text-muted); fill: var(--text-muted); }
+
+  .quadrant-label {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.6rem;
+    fill: var(--text-muted);
+    opacity: 0.5;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  .gridline { stroke: var(--grid-line); stroke-dasharray: 3 5; }
+
+  .topic-dot {
+    cursor: pointer;
+    transition: r 0.2s ease, filter 0.2s ease;
+  }
+
+  .topic-dot:hover { filter: brightness(1.3) drop-shadow(0 0 8px currentColor); }
+
+  .topic-label {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 9px;
+    fill: var(--text);
+    pointer-events: none;
+    opacity: 0.85;
+  }
+
+  .tooltip {
+    position: fixed;
+    background: #1c2129;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem;
+    max-width: 320px;
+    font-size: 0.8rem;
+    line-height: 1.5;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s;
+    z-index: 100;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  }
+
+  .tooltip.visible { opacity: 1; }
+
+  .tooltip-code {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--accent-blue);
+    margin-bottom: 0.15rem;
+  }
+
+  .tooltip-name {
+    font-weight: 700;
+    margin-bottom: 0.4rem;
+  }
+
+  .tooltip-rating {
+    display: inline-block;
+    padding: 0.1rem 0.5rem;
+    border-radius: 4px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    margin-bottom: 0.4rem;
+  }
+
+  .tooltip-rationale {
+    color: var(--text-muted);
+    font-size: 0.75rem;
+  }
+
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .sidebar-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.25rem;
+  }
+
+  .sidebar-card h3 {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-muted);
+    margin-bottom: 0.75rem;
+  }
+
+  .sidebar-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    transition: background 0.15s;
+    border-radius: 4px;
+    padding-left: 0.4rem;
+  }
+
+  .sidebar-item:last-child { border-bottom: none; }
+  .sidebar-item:hover { background: rgba(88,166,255,0.06); }
+
+  .sidebar-item .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    margin-top: 5px;
+  }
+
+  .sidebar-item .label {
+    font-size: 0.8rem;
+    font-weight: 500;
+    line-height: 1.3;
+  }
+
+  .sidebar-item .sub {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    line-height: 1.4;
+    margin-top: 0.15rem;
+  }
+
+  .rating-high { background: var(--accent-red); color: #fff; }
+  .rating-medium { background: var(--accent-yellow); color: #000; }
+  .rating-low { background: rgba(63,185,80,0.25); color: var(--accent-green); }
+  .rating-none { background: rgba(139,148,158,0.15); color: var(--text-muted); }
+
+  .footer-note {
+    max-width: 1200px;
+    margin: 2rem auto 0;
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    text-align: center;
+    opacity: 0.6;
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Double Materiality Matrix</h1>
+  <p>ESRS Quick Scan · February 2026 · AI-assisted preliminary assessment</p>
+</div>
+
+<div class="legend">
+  <span class="legend-title">Topics:</span>
+  <div class="legend-item" data-cat="E"><div class="legend-dot" style="background:#58a6ff"></div>Environment (E1–E5)</div>
+  <div class="legend-item" data-cat="S"><div class="legend-dot" style="background:#3fb950"></div>Social (S1–S4)</div>
+  <div class="legend-item" data-cat="G"><div class="legend-dot" style="background:#bc8cff"></div>Governance (G1)</div>
+  <span class="legend-title" style="margin-left:1rem;">Size = Materiality:</span>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--text-muted);width:7px;height:7px"></div>None/Low</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--text-muted);width:11px;height:11px"></div>Medium</div>
+  <div class="legend-item"><div class="legend-dot" style="background:var(--text-muted);width:15px;height:15px"></div>High</div>
+</div>
+
+<div class="container">
+  <div class="matrix-wrapper">
+    <div class="matrix-area">
+      <svg class="matrix-svg" id="matrixSvg" viewBox="0 0 560 560"></svg>
+    </div>
+  </div>
+
+  <div class="sidebar">
+    <div class="sidebar-card">
+      <h3>🔴 High Materiality</h3>
+      <div id="highList"></div>
+    </div>
+    <div class="sidebar-card">
+      <h3>🟡 Medium Materiality</h3>
+      <div id="mediumList"></div>
+    </div>
+  </div>
+</div>
+
+<div class="tooltip" id="tooltip">
+  <div class="tooltip-code" id="ttCode"></div>
+  <div class="tooltip-name" id="ttName"></div>
+  <div class="tooltip-rating" id="ttRating"></div>
+  <div class="tooltip-rationale" id="ttRationale"></div>
+</div>
+
+<p class="footer-note">
+  Financial materiality (x-axis): impact of the topic on the company's financial performance and value. 
+  Impact materiality (y-axis): impact of the company on environment and people.
+  Bubble size reflects overall materiality likelihood. Based on publicly available information only.
+</p>
+
+<script>
+const topics = [
+  // E1 — Climate change
+  { code:"E1-1", name:"Climate change mitigation", cat:"E", financial:0.85, impact:0.90, rating:"High",
+    rationale:"Transition risk from diesel machinery decarbonisation is a defining strategic challenge. Lifecycle emissions of sold/rented equipment are the company's largest environmental footprint." },
+  { code:"E1-2", name:"Climate change adaptation", cat:"E", financial:0.30, impact:0.15, rating:"Low",
+    rationale:"Minor physical climate risks to operations in low-lying Flanders. Indirect demand effects possible but secondary." },
+  { code:"E1-3", name:"Energy consumption & mix", cat:"E", financial:0.55, impact:0.55, rating:"Medium",
+    rationale:"Fossil fuel use in own operations and rental fleet is a cost and regulatory concern. Main footprint lies in use-phase of distributed machines." },
+
+  // E2 — Pollution
+  { code:"E2-1", name:"Pollution of air", cat:"E", financial:0.30, impact:0.60, rating:"Medium",
+    rationale:"Use-phase NOx/PM emissions from diesel machinery. The company does not manufacture but distributes equipment subject to EU Stage V norms." },
+  { code:"E2-2", name:"Pollution of water", cat:"E", financial:0.15, impact:0.25, rating:"Low",
+    rationale:"Standard workshop risk (oils, coolants). VCA certification suggests baseline management." },
+  { code:"E2-3", name:"Pollution of soil", cat:"E", financial:0.15, impact:0.20, rating:"Low",
+    rationale:"Oil/fuel spill risk in yard/workshop. Manageable with standard containment." },
+  { code:"E2-4", name:"Substances of concern", cat:"E", financial:0.15, impact:0.20, rating:"Low",
+    rationale:"Hydraulic fluids, lubricants handled in servicing. Standard REACH/CLP compliance." },
+  { code:"E2-5", name:"Substances of very high concern", cat:"E", financial:0.10, impact:0.15, rating:"Low",
+    rationale:"Distributor, not manufacturer. OEMs bear primary SVHC compliance." },
+  { code:"E2-6", name:"Microplastics", cat:"E", financial:0.05, impact:0.05, rating:"None",
+    rationale:"Negligible relevance for a machinery distributor." },
+
+  // E3 — Water
+  { code:"E3-1", name:"Water withdrawals", cat:"E", financial:0.05, impact:0.05, rating:"None",
+    rationale:"Not a water-intensive business." },
+  { code:"E3-2", name:"Water consumption", cat:"E", financial:0.05, impact:0.05, rating:"None",
+    rationale:"Minimal water consumption footprint." },
+  { code:"E3-3", name:"Water discharges", cat:"E", financial:0.10, impact:0.20, rating:"Low",
+    rationale:"Workshop wash water may contain oils. Oil-water separators standard practice." },
+  { code:"E3-4", name:"Water storage", cat:"E", financial:0.03, impact:0.03, rating:"None",
+    rationale:"No water storage activities." },
+  { code:"E3-5", name:"Marine resources", cat:"E", financial:0.03, impact:0.03, rating:"None",
+    rationale:"No marine operations." },
+
+  // E4 — Biodiversity
+  { code:"E4-1", name:"Drivers of biodiversity change", cat:"E", financial:0.10, impact:0.25, rating:"Low",
+    rationale:"Indirect impact through downstream use of machinery in construction/agriculture." },
+  { code:"E4-2", name:"State of species", cat:"E", financial:0.03, impact:0.05, rating:"None",
+    rationale:"No direct operations affecting species." },
+  { code:"E4-3", name:"Ecosystems extent & condition", cat:"E", financial:0.03, impact:0.05, rating:"None",
+    rationale:"Too indirect for materiality." },
+  { code:"E4-4", name:"Ecosystem services", cat:"E", financial:0.03, impact:0.05, rating:"None",
+    rationale:"No direct dependency or impact." },
+
+  // E5 — Circular economy
+  { code:"E5-1", name:"Resource inflows", cat:"E", financial:0.25, impact:0.15, rating:"Low",
+    rationale:"Sources finished machines from OEMs. Low raw material consumption." },
+  { code:"E5-2", name:"Resource outflows (products)", cat:"E", financial:0.65, impact:0.55, rating:"Medium",
+    rationale:"Rental model and second-hand sales actively support circularity. Growing demand for rental/reuse is a financial opportunity." },
+  { code:"E5-3", name:"Resource outflows (waste)", cat:"E", financial:0.20, impact:0.25, rating:"Low",
+    rationale:"Workshop waste (oils, filters, scrap) is modest. Belgium has stringent waste regulations." },
+
+  // S1 — Own workforce
+  { code:"S1-1", name:"Working conditions", cat:"S", financial:0.60, impact:0.50, rating:"Medium",
+    rationale:"Talent retention in tight Belgian labour market for skilled mechanics. Fair conditions are competitive advantage." },
+  { code:"S1-2", name:"Social dialogue", cat:"S", financial:0.15, impact:0.15, rating:"Low",
+    rationale:"Belgian labour law provides strong protections. Small company likely uses informal dialogue." },
+  { code:"S1-3", name:"Health & safety (own workforce)", cat:"S", financial:0.80, impact:0.85, rating:"High",
+    rationale:"Heavy machinery servicing involves significant physical hazards. VCA-certified but inherent risk remains high. Accidents could be severe." },
+  { code:"S1-4", name:"Training & skills development", cat:"S", financial:0.55, impact:0.50, rating:"Medium",
+    rationale:"Ongoing OEM training essential as machinery technology advances (telematics, hybrid, Stage V)." },
+  { code:"S1-5", name:"Diversity & equal treatment", cat:"S", financial:0.15, impact:0.30, rating:"Low",
+    rationale:"Male-dominated sector. Limited regulatory pressure on SME diversity reporting." },
+  { code:"S1-6", name:"Other labour rights", cat:"S", financial:0.05, impact:0.05, rating:"None",
+    rationale:"Belgian law provides strong safeguards." },
+
+  // S2 — Value chain workers
+  { code:"S2-1", name:"VC working conditions", cat:"S", financial:0.15, impact:0.25, rating:"Low",
+    rationale:"Main suppliers are large European OEMs with own sustainability obligations." },
+  { code:"S2-2", name:"VC social dialogue", cat:"S", financial:0.05, impact:0.05, rating:"None",
+    rationale:"EU supply base with strong labour protections." },
+  { code:"S2-3", name:"VC health & safety", cat:"S", financial:0.10, impact:0.20, rating:"Low",
+    rationale:"Major OEMs have established H&S systems." },
+  { code:"S2-4", name:"VC training & skills", cat:"S", financial:0.05, impact:0.05, rating:"None",
+    rationale:"OEMs manage own workforce development." },
+  { code:"S2-5", name:"VC diversity", cat:"S", financial:0.05, impact:0.05, rating:"None",
+    rationale:"OEMs manage own DEI policies." },
+  { code:"S2-6", name:"VC other labour rights", cat:"S", financial:0.10, impact:0.20, rating:"Low",
+    rationale:"Deep supply chain risks exist but mitigated by sourcing from major European OEMs." },
+
+  // S3 — Communities
+  { code:"S3-1", name:"Communities' economic rights", cat:"S", financial:0.10, impact:0.30, rating:"Low",
+    rationale:"Positive as local employer. Minor noise/traffic impacts manageable." },
+  { code:"S3-2", name:"Communities' civil rights", cat:"S", financial:0.03, impact:0.03, rating:"None",
+    rationale:"No material connection." },
+  { code:"S3-3", name:"Indigenous peoples' rights", cat:"S", financial:0.03, impact:0.03, rating:"None",
+    rationale:"Not relevant in Belgian context." },
+
+  // S4 — Consumers/end users
+  { code:"S4-1", name:"Information-related impacts", cat:"S", financial:0.25, impact:0.25, rating:"Low",
+    rationale:"Duty of care for accurate technical specs. Low risk with professional B2B customers." },
+  { code:"S4-2", name:"Personal safety of end users", cat:"S", financial:0.90, impact:0.80, rating:"High",
+    rationale:"Rental/sold equipment is inherently hazardous. Product liability exposure is significant. Defective maintenance could cause injury/death." },
+  { code:"S4-3", name:"Social inclusion", cat:"S", financial:0.03, impact:0.03, rating:"None",
+    rationale:"Professional B2B market. No material connection." },
+
+  // G1 — Business conduct
+  { code:"G1-1", name:"Corporate culture", cat:"G", financial:0.25, impact:0.20, rating:"Low",
+    rationale:"Family-owned SME with long history. Lack of formal governance structures is a data gap." },
+  { code:"G1-2", name:"Whistle-blower protection", cat:"G", financial:0.20, impact:0.15, rating:"Low",
+    rationale:"Borderline threshold for EU Directive. Low inherent risk for small family business." },
+  { code:"G1-3", name:"Animal welfare", cat:"G", financial:0.03, impact:0.03, rating:"None",
+    rationale:"No activities involving animals." },
+  { code:"G1-4", name:"Political influence & lobbying", cat:"G", financial:0.03, impact:0.03, rating:"None",
+    rationale:"No evidence of political lobbying." },
+  { code:"G1-5", name:"Supplier relationship mgmt", cat:"G", financial:0.75, impact:0.25, rating:"Medium",
+    rationale:"Loss of Manitou or Case CE concession would be existentially threatening. Key commercial dependency." },
+  { code:"G1-6", name:"Corruption & bribery prevention", cat:"G", financial:0.25, impact:0.15, rating:"Low",
+    rationale:"Low-corruption environment but export activity and public works create some exposure." },
+];
+
+const catColors = { E: "#58a6ff", S: "#3fb950", G: "#bc8cff" };
+const ratingRadius = { None: 5, Low: 7, Medium: 11, High: 15 };
+const ratingBg = { High: "rgba(248,81,73,0.15)", Medium: "rgba(210,153,34,0.15)", Low: "rgba(63,185,80,0.12)", None: "rgba(139,148,158,0.1)" };
+const ratingColor = { High: "#f85149", Medium: "#d29922", Low: "#3fb950", None: "#8b949e" };
+
+// SVG setup
+const svg = document.getElementById("matrixSvg");
+const pad = { left: 50, right: 20, top: 20, bottom: 50 };
+const W = 560, H = 560;
+const plotW = W - pad.left - pad.right;
+const plotH = H - pad.top - pad.bottom;
+
+function x(v) { return pad.left + v * plotW; }
+function y(v) { return pad.top + (1 - v) * plotH; }
+
+// Background quadrants
+const midX = x(0.5), midY = y(0.5);
+const quadrants = [
+  { x: pad.left, y: pad.top, w: plotW/2, h: plotH/2, fill: "rgba(248,81,73,0.03)", label: "Monitor\n(high impact, low financial)" },
+  { x: midX, y: pad.top, w: plotW/2, h: plotH/2, fill: "rgba(248,81,73,0.06)", label: "Key material\ntopics" },
+  { x: pad.left, y: midY, w: plotW/2, h: plotH/2, fill: "rgba(63,185,80,0.02)", label: "Low priority" },
+  { x: midX, y: midY, w: plotW/2, h: plotH/2, fill: "rgba(210,153,34,0.04)", label: "Monitor\n(high financial, low impact)" },
+];
+
+let svgContent = "";
+
+// Quadrant fills
+quadrants.forEach(q => {
+  svgContent += `<rect x="${q.x}" y="${q.y}" width="${q.w}" height="${q.h}" fill="${q.fill}" />`;
+});
+
+// Quadrant labels
+const qlPositions = [
+  { x: pad.left + plotW*0.25, y: pad.top + plotH*0.12 },
+  { x: midX + plotW*0.25, y: pad.top + plotH*0.08 },
+  { x: pad.left + plotW*0.25, y: midY + plotH*0.42 },
+  { x: midX + plotW*0.25, y: midY + plotH*0.42 },
+];
+const qlTexts = ["Monitor (impact)", "Key material topics", "Low priority", "Monitor (financial)"];
+qlTexts.forEach((t, i) => {
+  svgContent += `<text x="${qlPositions[i].x}" y="${qlPositions[i].y}" class="quadrant-label" text-anchor="middle">${t}</text>`;
+});
+
+// Grid lines
+for (let v = 0.25; v <= 0.75; v += 0.25) {
+  svgContent += `<line x1="${x(v)}" y1="${y(0)}" x2="${x(v)}" y2="${y(1)}" class="gridline"/>`;
+  svgContent += `<line x1="${x(0)}" y1="${y(v)}" x2="${x(1)}" y2="${y(v)}" class="gridline"/>`;
+}
+
+// Axes
+svgContent += `<line x1="${x(0)}" y1="${y(0)}" x2="${x(1)}" y2="${y(0)}" stroke="var(--text-muted)" stroke-width="1"/>`;
+svgContent += `<line x1="${x(0)}" y1="${y(0)}" x2="${x(0)}" y2="${y(1)}" stroke="var(--text-muted)" stroke-width="1"/>`;
+
+// Arrowheads
+svgContent += `<polygon points="${x(1)},${y(0)} ${x(1)-8},${y(0)-4} ${x(1)-8},${y(0)+4}" class="axis-arrow"/>`;
+svgContent += `<polygon points="${x(0)},${y(1)} ${x(0)-4},${y(1)+8} ${x(0)+4},${y(1)+8}" class="axis-arrow"/>`;
+
+// Axis labels
+svgContent += `<text x="${x(0.5)}" y="${H - 5}" class="axis-label" text-anchor="middle">Financial Materiality →</text>`;
+svgContent += `<text x="12" y="${y(0.5)}" class="axis-label" text-anchor="middle" transform="rotate(-90, 12, ${y(0.5)})">Impact Materiality →</text>`;
+
+// Tick labels
+["Low","Medium","High"].forEach((label, i) => {
+  const v = 0.25 + i * 0.25;
+  svgContent += `<text x="${x(v)}" y="${y(0) + 16}" font-size="8" fill="var(--text-muted)" text-anchor="middle" font-family="'Space Mono',monospace">${label}</text>`;
+  svgContent += `<text x="${x(0) - 8}" y="${y(v) + 3}" font-size="8" fill="var(--text-muted)" text-anchor="end" font-family="'Space Mono',monospace">${label}</text>`;
+});
+
+// Plot topics — add slight jitter for overlapping points
+const placed = [];
+topics.forEach((t, idx) => {
+  let tx = t.financial, ty = t.impact;
+  // Jitter if too close to another point
+  for (const p of placed) {
+    if (Math.abs(p.x - tx) < 0.04 && Math.abs(p.y - ty) < 0.04) {
+      tx += (Math.random() - 0.5) * 0.05;
+      ty += (Math.random() - 0.5) * 0.05;
+    }
+  }
+  placed.push({ x: tx, y: ty });
+  const cx = x(tx), cy = y(ty);
+  const r = ratingRadius[t.rating];
+  const color = catColors[t.cat];
+
+  // Glow for high materiality
+  if (t.rating === "High") {
+    svgContent += `<circle cx="${cx}" cy="${cy}" r="${r + 6}" fill="${color}" opacity="0.12"/>`;
+  }
+
+  svgContent += `<circle class="topic-dot" data-idx="${idx}" cx="${cx}" cy="${cy}" r="${r}" fill="${color}" opacity="${t.rating === 'None' ? 0.3 : t.rating === 'Low' ? 0.5 : 0.85}" stroke="${color}" stroke-width="${t.rating === 'High' ? 2 : 0.5}" style="color:${color}"/>`;
+
+  // Labels for medium/high only
+  if (t.rating === "High" || t.rating === "Medium") {
+    const labelX = cx + r + 4;
+    const labelY = cy + 3;
+    svgContent += `<text class="topic-label" x="${labelX}" y="${labelY}">${t.code}</text>`;
+  }
+});
+
+svg.innerHTML = svgContent;
+
+// Tooltip
+const tooltip = document.getElementById("tooltip");
+const ttCode = document.getElementById("ttCode");
+const ttName = document.getElementById("ttName");
+const ttRating = document.getElementById("ttRating");
+const ttRationale = document.getElementById("ttRationale");
+
+document.querySelectorAll(".topic-dot").forEach(dot => {
+  dot.addEventListener("mouseenter", (e) => {
+    const t = topics[+dot.dataset.idx];
+    ttCode.textContent = t.code;
+    ttName.textContent = t.name;
+    ttRating.textContent = t.rating;
+    ttRating.style.background = ratingBg[t.rating];
+    ttRating.style.color = ratingColor[t.rating];
+    ttRationale.textContent = t.rationale;
+    tooltip.classList.add("visible");
+  });
+  dot.addEventListener("mousemove", (e) => {
+    let tx = e.clientX + 16, ty = e.clientY - 10;
+    if (tx + 330 > window.innerWidth) tx = e.clientX - 340;
+    if (ty + 150 > window.innerHeight) ty = e.clientY - 150;
+    tooltip.style.left = tx + "px";
+    tooltip.style.top = ty + "px";
+  });
+  dot.addEventListener("mouseleave", () => {
+    tooltip.classList.remove("visible");
+  });
+});
+
+// Sidebar lists
+function renderList(containerId, items) {
+  const el = document.getElementById(containerId);
+  el.innerHTML = items.map(t => `
+    <div class="sidebar-item">
+      <div class="dot" style="background:${catColors[t.cat]}"></div>
+      <div>
+        <div class="label">${t.code} — ${t.name}</div>
+        <div class="sub">${t.rationale.split('.')[0]}.</div>
+      </div>
+    </div>
+  `).join("");
+}
+
+renderList("highList", topics.filter(t => t.rating === "High"));
+renderList("mediumList", topics.filter(t => t.rating === "Medium"));
+</script>
+</body>
+</html>
